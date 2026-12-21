@@ -57,6 +57,31 @@ export async function loadSettings(): Promise<Settings> {
   }
 }
 
+/** Generic small JSON values kept next to the settings (same file in the desktop app). */
+export async function loadValue<T>(key: string, fallback: T): Promise<T> {
+  try {
+    if (isTauri()) {
+      const { load } = await import("@tauri-apps/plugin-store");
+      return ((await (await load(STORE_FILE)).get<T>(key)) ?? fallback) as T;
+    }
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export async function saveValue<T>(key: string, value: T): Promise<void> {
+  if (isTauri()) {
+    const { load } = await import("@tauri-apps/plugin-store");
+    const store = await load(STORE_FILE);
+    await store.set(key, value);
+    await store.save();
+    return;
+  }
+  localStorage.setItem(key, JSON.stringify(value));
+}
+
 export async function saveSettings(settings: Settings): Promise<void> {
   if (isTauri()) {
     const { load } = await import("@tauri-apps/plugin-store");

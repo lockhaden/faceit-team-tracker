@@ -42,6 +42,8 @@ export interface PlayerMatch {
   kr: number; // kills per round
   rounds: number;
   score: string; // e.g. "13 / 9"
+  /** Player's ELO right after this match, when known. */
+  eloAfter?: number;
 }
 
 export interface RosterPlayer {
@@ -84,4 +86,29 @@ export interface TrackedTeam {
 export interface FaceitLifetimeStats {
   lifetime?: Record<string, string | number | undefined>;
   segments?: { type?: string; mode?: string; label?: string; stats?: Record<string, string | number | undefined> }[];
+}
+
+/** A team side in match history / championship match lists. Field names vary between endpoints. */
+export interface FaceitFaction {
+  faction_id?: string;
+  team_id?: string;
+  name?: string;
+  nickname?: string;
+  avatar?: string;
+  roster?: { player_id: string; nickname?: string }[];
+  players?: { player_id: string; nickname?: string }[];
+}
+
+/** Match summary from /players/{id}/history and /championships/{id}/matches. */
+export interface FaceitMatchSummary {
+  match_id: string;
+  competition_id?: string;
+  competition_type?: string;
+  competition_name?: string;
+  scheduled_at?: number; // unix seconds
+  started_at?: number;
+  finished_at?: number;
+  status?: string;
+  faceit_url?: string;
+  teams?: Record<string, FaceitFaction>;
 }

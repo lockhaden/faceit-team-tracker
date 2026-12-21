@@ -16,7 +16,8 @@ map win rates and the matches you played together, all in one place.
 - **Roster overview**: ELO, level, win rate, K/D, K/R, ADR, HS % and last-5 form for every player.
 - **Player pages**: per-map stats (matches, win %, K/D, K/R, ADR, HS %), trend charts and match history.
 - **Game range**: switch every view between the last 30, 50 or 100 games or all games (lifetime).
-- **Opponents**: paste a rival team's link to compare both rosters map by map, with suggested picks and bans.
+- **ELO gained**: how much ELO each player won or lost over the selected games.
+- **Opponents**: finds your upcoming league and cup matches automatically, or paste any rival team's link to compare both rosters map by map, with suggested picks and bans.
 - **Team matches**: finds the games where 2–5 of you were on the same side, with each lineup's stats.
 - **Map pool**: team win rate per map, so you know what to pick and ban.
 - **Demo mode**: try the app with sample data before you have an API key.

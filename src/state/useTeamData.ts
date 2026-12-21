@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { FaceitClient, type LifetimeStats } from "../api/faceit";
 import { DEMO_ROSTER, demoLifetime, demoMatches } from "../api/demo";
 import type { PlayerMatch, RosterPlayer } from "../api/types";
-import { MAX_RECENT, effectiveApiKey, type Settings } from "./settings";
+import { MAX_RECENT, effectiveApiKey, loadValue, saveValue, type Settings } from "./settings";
+import { addSnapshot, type EloSnapshot } from "../lib/elo";
 
 export interface TeamData {
   roster: RosterPlayer[];
@@ -10,6 +11,8 @@ export interface TeamData {
   matchesByPlayer: Record<string, PlayerMatch[]>;
   /** Lifetime (all games) stats per player, when FACEIT has them. */
   lifetimeByPlayer: Record<string, LifetimeStats>;
+  /** ELO readings the app saved on earlier refreshes, oldest first. */
+  eloSnapshots: Record<string, EloSnapshot[]>;
   errors: Record<string, string>;
   loading: boolean;
   lastUpdated: number | null;
@@ -20,6 +23,7 @@ export function useTeamData(settings: Settings | null): TeamData {
   const [roster, setRoster] = useState<RosterPlayer[]>([]);
   const [matchesByPlayer, setMatches] = useState<Record<string, PlayerMatch[]>>({});
   const [lifetimeByPlayer, setLifetime] = useState<Record<string, LifetimeStats>>({});
+  const [eloSnapshots, setSnapshots] = useState<Record<string, EloSnapshot[]>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<number | null>(null);
@@ -64,6 +68,9 @@ export function useTeamData(settings: Settings | null): TeamData {
             nextMatches[p.playerId] = (await client.getRecentMatches(p.playerId, MAX_RECENT)).sort(
               (a, b) => b.playedAt - a.playedAt,
             );
+            // Per-match ELO is best effort (unofficial endpoint).
+            const elo = await client.getEloHistory(p.playerId).catch(() => null);
+            if (elo) for (const m of nextMatches[p.playerId]) m.eloAfter = elo.get(m.matchId) ?? m.eloAfter;
             // Lifetime stats are optional: a brand-new account may have none yet.
             const lifetime = await client.getLifetime(p.playerId).catch(() => null);
             if (lifetime) nextLifetime[p.playerId] = lifetime;
@@ -76,6 +83,14 @@ export function useTeamData(settings: Settings | null): TeamData {
         }
       }
       if (cancelled) return;
+      // Record today's ELO so gains can be shown even without per-match ELO.
+      const snaps = await loadValue<Record<string, EloSnapshot[]>>("eloSnapshots", {});
+      if (!(s.demoMode || !apiKey)) {
+        for (const p of nextRoster) if (p.elo) snaps[p.playerId] = addSnapshot(snaps[p.playerId] ?? [], p.elo);
+        saveValue("eloSnapshots", snaps).catch(() => {});
+      }
+      if (cancelled) return;
+      setSnapshots(snaps);
       setRoster(nextRoster);
       setMatches(nextMatches);
       setLifetime(nextLifetime);
@@ -92,5 +107,5 @@ export function useTeamData(settings: Settings | null): TeamData {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings?.apiKey, settings?.demoMode, settings?.team?.teamId, settings?.roster, tick]);
 
-  return { roster, matchesByPlayer, lifetimeByPlayer, errors, loading, lastUpdated, refresh };
+  return { roster, matchesByPlayer, lifetimeByPlayer, eloSnapshots, errors, loading, lastUpdated, refresh };
 }

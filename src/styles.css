@@ -183,3 +183,9 @@ button.big { padding: 10px 20px; font-size: 15px; }
 .edge-fill.pos { background: var(--good); }
 .edge-fill.neg { background: var(--bad); }
 .edge-num { margin-left: 8px; font-variant-numeric: tabular-nums; font-size: 12px; }
+.upcoming-list { display: flex; flex-direction: column; gap: 8px; max-width: 760px; }
+.upcoming { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
+.upcoming.active { border-color: var(--accent); }
+.upcoming-info { flex: 1; }
+.section-head { margin: 28px 0 10px; }
+.section-head h2 { margin: 0; }

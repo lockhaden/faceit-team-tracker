@@ -2,6 +2,7 @@ import { mapKey, type StatLine } from "../lib/stats";
 import type {
   FaceitMatchStatsItem,
   FaceitLifetimeStats,
+  FaceitMatchSummary,
   FaceitTeam,
   TrackedTeam,
   FaceitMatchStatsPage,
@@ -11,6 +12,12 @@ import type {
 } from "./types";
 
 export const FACEIT_BASE_URL = "https://open.faceit.com/data/v4";
+/**
+ * FACEIT's own website stats endpoint. Not part of the official Data API, but it is the
+ * only public source of per-match ELO. Used best-effort: if it fails, the app falls back
+ * to ELO snapshots it records itself.
+ */
+export const FACEIT_ELO_HISTORY_URL = "https://www.faceit.com/api/stats/v1/stats/time/users";
 /** The app tracks Counter-Strike 2 only. */
 export const GAME = "cs2";
 
@@ -102,6 +109,37 @@ export class FaceitClient {
   async getLifetime(playerId: string): Promise<LifetimeStats> {
     const raw = await this.get<FaceitLifetimeStats>(`/players/${encodeURIComponent(playerId)}/stats/${GAME}`);
     return parseLifetime(raw);
+  }
+
+  /** Match history (finished matches, any competition), newest first. */
+  async getHistory(playerId: string, limit = 100, sinceDays = 120): Promise<FaceitMatchSummary[]> {
+    const from = Math.floor(Date.now() / 1000) - sinceDays * 86400;
+    const page = await this.get<{ items: FaceitMatchSummary[] }>(`/players/${encodeURIComponent(playerId)}/history`, {
+      game: GAME,
+      from,
+      offset: 0,
+      limit: Math.min(limit, 100),
+    });
+    return page.items ?? [];
+  }
+
+  async getChampionshipMatches(championshipId: string, type: "upcoming" | "ongoing" = "upcoming"): Promise<FaceitMatchSummary[]> {
+    const page = await this.get<{ items: FaceitMatchSummary[] }>(
+      `/championships/${encodeURIComponent(championshipId)}/matches`,
+      { type, offset: 0, limit: 100 },
+    );
+    return page.items ?? [];
+  }
+
+  /** Per-match ELO (best effort, unofficial endpoint, no API key needed). */
+  async getEloHistory(playerId: string): Promise<Map<string, number>> {
+    const doFetch = await this.fetchFn;
+    const res = await doFetch(
+      `${FACEIT_ELO_HISTORY_URL}/${encodeURIComponent(playerId)}/games/${GAME}?page=0&size=100`,
+      { headers: { Accept: "application/json" } },
+    );
+    if (!res.ok) throw new FaceitApiError(`ELO history unavailable (${res.status}).`, res.status);
+    return parseEloHistory(await res.json());
   }
 
   /** Most recent matches with per-match stats, newest first. FACEIT caps `limit` at 100. */
@@ -219,4 +257,16 @@ export function parseLifetime(raw: FaceitLifetimeStats): LifetimeStats {
     .filter((l) => l.matches > 0)
     .sort((a, b) => b.matches - a.matches);
   return { overall: lifetimeLine("all", "All maps", raw.lifetime ?? {}), maps };
+}
+
+/** Map matchId -> ELO after that match from the website stats endpoint. Tolerates missing fields. */
+export function parseEloHistory(raw: unknown): Map<string, number> {
+  const out = new Map<string, number>();
+  const items = Array.isArray(raw) ? raw : Array.isArray((raw as { items?: unknown[] })?.items) ? (raw as { items: unknown[] }).items : [];
+  for (const it of items as Record<string, unknown>[]) {
+    const id = it.matchId ?? it.match_id ?? (it._id as { matchId?: string } | undefined)?.matchId;
+    const elo = num(it.elo);
+    if (typeof id === "string" && elo > 0) out.set(id, elo);
+  }
+  return out;
 }

@@ -7,7 +7,10 @@ import { useOpponent, type OpponentData } from "../state/useOpponent";
 import { playerRangeStats, rangeLabel } from "../lib/range";
 import { compareMaps, teamMapLines, type MapComparison, type TeamMapLine } from "../lib/opponents";
 import { fmt, type StatLine } from "../lib/stats";
-import { Avatar, LevelBadge, kdClass } from "./common";
+import { Avatar, EloDelta, LevelBadge, formatDate, kdClass } from "./common";
+import { useUpcoming } from "../state/useUpcoming";
+import type { UpcomingMatch } from "../lib/upcoming";
+import { eloGain } from "../lib/elo";
 
 type Side = { roster: TeamData["roster"]; matchesByPlayer: TeamData["matchesByPlayer"]; lifetimeByPlayer: TeamData["lifetimeByPlayer"] };
 
@@ -46,7 +49,24 @@ export function OpponentsView({
   const apiKey = effectiveApiKey(settings);
   const demo = settings.demoMode || !apiKey;
 
+  const upcoming = useUpcoming({
+    apiKey: demo ? null : apiKey,
+    teamId: settings.team?.teamId,
+    roster: data.roster,
+    minTogether: settings.minTogether,
+    enabled: !data.loading,
+  });
+  const [selectedMatch, setSelectedMatch] = useState<string | null>(null);
+
+  function compareUpcoming(m: UpcomingMatch) {
+    setSelectedMatch(m.matchId);
+    setInputError(null);
+    if (demo) return opponent.load("demo-opponent", null);
+    opponent.load(m.opponent.teamId ?? "", apiKey, { name: m.opponent.name, avatar: m.opponent.avatar, players: m.opponent.players });
+  }
+
   function compare(teamUrl: string) {
+    setSelectedMatch(null);
     const teamId = demo ? "demo-opponent" : parseTeamUrl(teamUrl);
     if (!teamId) {
       setInputError("That doesn't look like a FACEIT team link. It should look like faceit.com/en/teams/…");
@@ -68,6 +88,40 @@ export function OpponentsView({
   return (
     <div className="page">
       <h1>Opponents</h1>
+
+      <div className="section-head">
+        <h2>Upcoming team matches</h2>
+        <button className="link" onClick={upcoming.refresh} disabled={!!upcoming.progress}>Check again</button>
+      </div>
+      {upcoming.progress ? (
+        <ProgressBar {...upcoming.progress} />
+      ) : upcoming.error ? (
+        <div className="banner error">{upcoming.error}</div>
+      ) : upcoming.matches && upcoming.matches.length > 0 ? (
+        <div className="upcoming-list">
+          {upcoming.matches.map((m) => (
+            <div key={m.matchId} className={`upcoming ${selectedMatch === m.matchId ? "active" : ""}`}>
+              <Avatar player={{ playerId: m.opponent.teamId ?? m.matchId, nickname: m.opponent.name, avatar: m.opponent.avatar }} size={36} />
+              <div className="upcoming-info">
+                <div className="strong">vs {m.opponent.name}</div>
+                <div className="muted small">
+                  {m.status === "ONGOING" ? "Live now" : m.scheduledAt ? formatDate(m.scheduledAt) : "Time not set"} · {m.competition}
+                </div>
+              </div>
+              <button className="primary" onClick={() => compareUpcoming(m)} disabled={!!opponent.progress}>
+                Compare
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="muted small">
+          No scheduled matches found. The app looks for upcoming matches in leagues and cups your team played in during the
+          last 4 months. You can still paste any team's link below.
+        </p>
+      )}
+
+      <h2>Compare any team</h2>
       <p className="muted small">
         Paste the opponent's FACEIT team link to compare both rosters map by map. Picks and bans are suggested purely from
         stats ({rangeLabel(settings.range)}).
@@ -188,7 +242,7 @@ function Comparison({ us, usName, them, range }: { us: TeamData; usName: string;
       <table className="table">
         <thead>
           <tr>
-            <th>Player</th><th>Lvl</th><th className="num">ELO</th><th className="num">Matches</th>
+            <th>Player</th><th>Lvl</th><th className="num">ELO</th><th className="num">ELO ±</th><th className="num">Matches</th>
             <th className="num">Win %</th><th className="num">K/D</th><th className="num">ADR</th><th>Best map</th>
           </tr>
         </thead>
@@ -206,6 +260,7 @@ function Comparison({ us, usName, them, range }: { us: TeamData; usName: string;
                 </td>
                 <td><LevelBadge level={player.skillLevel} /></td>
                 <td className="num">{player.elo ?? "–"}</td>
+                <td className="num"><EloDelta gain={eloGain(them.matchesByPlayer[player.playerId] ?? [], player.elo, range)?.gain} /></td>
                 <td className="num">{stats.overall.matches}</td>
                 <td className="num">{fmt(stats.overall.winRate)}</td>
                 <td className={`num ${stats.overall.kd !== null ? kdClass(stats.overall.kd) : ""}`}>{fmt(stats.overall.kd, 2)}</td>

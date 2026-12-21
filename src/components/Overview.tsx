@@ -3,7 +3,8 @@ import type { TeamData } from "../state/useTeamData";
 import type { GameRange } from "../state/settings";
 import { fmt, form, mapLabel, mapRecords, teamMatches, type StatLine } from "../lib/stats";
 import { playerRangeStats, rangeLabel, sliceByPlayer } from "../lib/range";
-import { Avatar, Form, LevelBadge, StatTile, kdClass } from "./common";
+import { Avatar, EloDelta, Form, LevelBadge, StatTile, kdClass } from "./common";
+import { eloGain } from "../lib/elo";
 
 type MatrixMetric = "winRate" | "kd" | "adr" | "matches";
 const METRICS: { key: MatrixMetric; label: string }[] = [
@@ -30,7 +31,8 @@ export function Overview({
       data.roster.map((p) => {
         const matches = data.matchesByPlayer[p.playerId] ?? [];
         const stats = playerRangeStats(matches, data.lifetimeByPlayer[p.playerId], range);
-        return { player: p, stats, form: form(matches) };
+        const elo = eloGain(matches, p.elo, range, data.eloSnapshots[p.playerId]);
+        return { player: p, stats, elo, form: form(matches) };
       }),
     [data, range],
   );
@@ -62,7 +64,11 @@ export function Overview({
     <div className="page">
       <h1>Team overview</h1>
       <div className="tiles">
-        <StatTile label="Average ELO" value={avgElo || "–"} />
+        <StatTile
+          label="Average ELO"
+          value={avgElo || "–"}
+          hint={teamEloHint(rows.map((r) => r.elo?.gain ?? null), range)}
+        />
         <StatTile label="Team matches" value={team.length} hint={`${minTogether}+ of you together${teamNote}`} />
         <StatTile
           label="Team win rate"
@@ -83,6 +89,7 @@ export function Overview({
             <th>Player</th>
             <th>Lvl</th>
             <th className="num">ELO</th>
+            <th className="num" title="ELO won or lost over the selected games">ELO ±</th>
             <th className="num">Matches</th>
             <th className="num">Win %</th>
             <th className="num">K/D</th>
@@ -93,7 +100,7 @@ export function Overview({
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ player, stats, form: f }) => {
+          {rows.map(({ player, stats, elo, form: f }) => {
             const s = stats.overall;
             return (
               <tr key={player.playerId} onClick={() => onSelectPlayer(player.playerId)}>
@@ -108,6 +115,12 @@ export function Overview({
                 </td>
                 <td><LevelBadge level={player.skillLevel} /></td>
                 <td className="num">{player.elo ?? "–"}</td>
+                <td className="num">
+                  <EloDelta
+                    gain={elo?.gain}
+                    title={elo ? `${elo.from} → ${elo.to} over ${elo.matches} games${elo.source === "snapshots" ? " (from saved ELO readings)" : ""}` : undefined}
+                  />
+                </td>
                 <td className="num">{s.matches}</td>
                 <td className="num">{fmt(s.winRate)}</td>
                 <td className={`num ${s.kd !== null ? kdClass(s.kd) : ""}`}>{fmt(s.kd, 2)}</td>
@@ -194,4 +207,11 @@ function MatrixCell({ line, metric }: { line?: StatLine; metric: MatrixMetric })
       {metric !== "matches" && <span className="cell-sub">{line.matches}</span>}
     </td>
   );
+}
+
+function teamEloHint(gains: (number | null)[], range: GameRange): string | undefined {
+  const known = gains.filter((g): g is number => g !== null);
+  if (!known.length) return undefined;
+  const avg = Math.round(known.reduce((a, b) => a + b, 0) / known.length);
+  return `${avg > 0 ? "+" : ""}${avg} avg ELO · ${rangeLabel(range).toLowerCase()}`;
 }

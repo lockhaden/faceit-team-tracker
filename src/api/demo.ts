@@ -64,6 +64,13 @@ export function demoMatches(playerId: string, limit = 30, seed = 0): PlayerMatch
       score: won ? `${winRounds} / ${loseRounds}` : `${loseRounds} / ${winRounds}`,
     });
   }
+  // Walk back from the current ELO so per-match ELO lines up with wins and losses.
+  const roster = [...DEMO_ROSTER, ...DEMO_OPPONENT_ROSTER];
+  let elo = roster.find((p) => p.playerId === playerId)?.elo ?? 1500;
+  for (const m of out) {
+    m.eloAfter = elo;
+    elo -= m.won ? 25 : -25;
+  }
   return out;
 }
 

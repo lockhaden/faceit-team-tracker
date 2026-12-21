@@ -25,7 +25,15 @@ export function useOpponent() {
   const [error, setError] = useState<string | null>(null);
   const runId = useRef(0);
 
-  const load = useCallback(async (teamId: string, apiKey: string | null) => {
+  /**
+   * Load an opponent. Pass a team id, or (for opponents without a FACEIT team,
+   * e.g. a mixed lineup in a cup) a name plus the player list.
+   */
+  const load = useCallback(async (
+    teamId: string,
+    apiKey: string | null,
+    fallback?: { name: string; avatar?: string; players: { playerId: string; nickname: string }[] },
+  ) => {
     const id = ++runId.current;
     const alive = () => id === runId.current;
     setError(null);
@@ -45,8 +53,17 @@ export function useOpponent() {
       }
 
       const client = new FaceitClient(apiKey);
-      const team = await client.getTeam(teamId);
-      const members = await client.getTeamMembers(teamId);
+      let team: TrackedTeam;
+      let members: RosterPlayer[];
+      if (teamId) {
+        team = await client.getTeam(teamId);
+        members = await client.getTeamMembers(teamId);
+      } else if (fallback) {
+        team = { teamId: "", name: fallback.name, avatar: fallback.avatar };
+        members = fallback.players.map((p) => ({ playerId: p.playerId, nickname: p.nickname }));
+      } else {
+        throw new Error("No opponent to load.");
+      }
       if (!alive()) return;
       // 3 requests per player: profile, recent matches, lifetime.
       const total = 1 + members.length * 3;
@@ -64,6 +81,8 @@ export function useOpponent() {
           result.matchesByPlayer[m.playerId] = await client.getRecentMatches(m.playerId, MAX_RECENT);
           done++;
           step(`Loading ${m.nickname}: lifetime stats`);
+          const elo = await client.getEloHistory(m.playerId).catch(() => null);
+          if (elo) for (const x of result.matchesByPlayer[m.playerId]) x.eloAfter = elo.get(x.matchId);
           const life = await client.getLifetime(m.playerId).catch(() => null);
           if (life) result.lifetimeByPlayer[m.playerId] = life;
           done++;

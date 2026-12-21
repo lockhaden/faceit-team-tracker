@@ -15,6 +15,9 @@
       "allow": [
         {
           "url": "https://open.faceit.com/*"
+        },
+        {
+          "url": "https://www.faceit.com/api/stats/*"
         }
       ]
     }

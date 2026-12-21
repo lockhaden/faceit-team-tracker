@@ -6,7 +6,8 @@ import type { GameRange } from "../state/settings";
 import { fmt, mapLabel, rolling } from "../lib/stats";
 import { playerRangeStats, rangeLabel } from "../lib/range";
 import { MapTable } from "./MapTable";
-import { Avatar, LevelBadge, StatTile, formatDate, kdClass } from "./common";
+import { eloGain, perMatchElo } from "../lib/elo";
+import { Avatar, EloDelta, LevelBadge, StatTile, formatDate, kdClass } from "./common";
 
 const METRICS: { key: string; label: string; pick: (m: PlayerMatch) => number }[] = [
   { key: "kd", label: "K/D", pick: (m) => (m.deaths ? m.kills / m.deaths : m.kills) },
@@ -35,6 +36,12 @@ export function PlayerView({
   const summary = stats.overall;
   const matches = stats.matches;
   const trend = useMemo(() => rolling(matches, metric.pick, 5), [matches, metric]);
+  const allMatches = data.matchesByPlayer[playerId] ?? [];
+  const elo = useMemo(
+    () => eloGain(allMatches, player?.elo, range, data.eloSnapshots[playerId]),
+    [allMatches, player?.elo, range, data.eloSnapshots, playerId],
+  );
+  const eloByMatch = useMemo(() => perMatchElo(allMatches), [allMatches]);
   const recentNote = stats.source === "lifetime" ? ` (last ${matches.length} games)` : "";
 
   if (!player) return <div className="page">Player not found.</div>;
@@ -55,6 +62,12 @@ export function PlayerView({
       {data.errors[playerId] && <div className="banner error">{data.errors[playerId]}</div>}
 
       <div className="tiles">
+        <StatTile
+          label="ELO gained"
+          value={elo ? (elo.gain > 0 ? `+${elo.gain}` : String(elo.gain)) : "–"}
+          hint={elo ? `${elo.from} → ${elo.to} · ${elo.matches} games` : "No ELO history yet"}
+          tone={elo ? (elo.gain > 0 ? "good" : elo.gain < 0 ? "bad" : undefined) : undefined}
+        />
         <StatTile label="Matches" value={summary.matches} hint={`${summary.wins}W ${summary.matches - summary.wins}L`} />
         <StatTile label="Win rate" value={`${fmt(summary.winRate)}%`} />
         <StatTile label="K/D" value={fmt(summary.kd, 2)} />
@@ -103,6 +116,7 @@ export function PlayerView({
             <th>Date</th><th>Map</th><th>Result</th><th>Score</th>
             <th className="num">K</th><th className="num">D</th><th className="num">A</th>
             <th className="num">K/D</th><th className="num">ADR</th><th className="num">HS %</th>
+            <th className="num">ELO</th>
           </tr>
         </thead>
         <tbody>
@@ -120,6 +134,7 @@ export function PlayerView({
                 <td className={`num ${kdClass(kd)}`}>{kd.toFixed(2)}</td>
                 <td className="num">{m.adr}</td>
                 <td className="num">{m.hsPercent}</td>
+                <td className="num"><EloDelta gain={eloByMatch.get(m.matchId)} /></td>
               </tr>
             );
           })}

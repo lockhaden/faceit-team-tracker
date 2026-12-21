@@ -38,11 +38,11 @@ export function Form({ results }: { results: ("W" | "L")[] }) {
   );
 }
 
-export function StatTile({ label, value, hint }: { label: string; value: string | number; hint?: string }) {
+export function StatTile({ label, value, hint, tone }: { label: string; value: string | number; hint?: string; tone?: "good" | "bad" }) {
   return (
     <div className="tile">
       <div className="tile-label">{label}</div>
-      <div className="tile-value">{value}</div>
+      <div className={`tile-value ${tone ?? ""}`}>{value}</div>
       {hint && <div className="tile-hint">{hint}</div>}
     </div>
   );
@@ -60,4 +60,14 @@ export function formatDate(ms: number) {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+/** "+42" / "-17" ELO change, coloured. Shows "–" when unknown. */
+export function EloDelta({ gain, title }: { gain: number | null | undefined; title?: string }) {
+  if (gain === null || gain === undefined) return <span className="muted" title={title ?? "Not enough ELO history yet"}>–</span>;
+  return (
+    <span className={gain > 0 ? "good" : gain < 0 ? "bad" : "muted"} title={title}>
+      {gain > 0 ? `+${gain}` : gain}
+    </span>
+  );
 }
