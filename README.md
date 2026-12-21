@@ -21,6 +21,7 @@ map win rates and the matches you played together, all in one place.
 - **Team matches**: finds the games where 2–5 of you were on the same side, with each lineup's stats.
 - **Map pool**: team win rate per map, so you know what to pick and ban.
 - **Demo mode**: try the app with sample data before you have an API key.
+- **Start with Windows** (optional, opens minimized).
 - **Private by design**: your API key and roster are stored only on your computer.
 
 ## Using the app

@@ -9,6 +9,7 @@
     "core:default",
     "store:default",
     "updater:default",
+    "autostart:default",
     "process:allow-restart",
     {
       "identifier": "http:default",

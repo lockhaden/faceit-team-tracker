@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FaceitClient, parseTeamUrl } from "../api/faceit";
 import { effectiveApiKey, type Settings } from "../state/settings";
 import { Avatar, LevelBadge } from "./common";
@@ -15,6 +15,7 @@ export function SettingsView({ settings, onChange }: SectionProps) {
       <TeamSection settings={settings} onChange={onChange} />
       {!settings.team && <ManualRoster settings={settings} onChange={onChange} />}
       <TrackingSection settings={settings} onChange={onChange} />
+      <StartupSection />
     </div>
   );
 }
@@ -207,6 +208,46 @@ function TrackingSection({ settings, onChange }: SectionProps) {
         <input type="checkbox" checked={settings.demoMode} onChange={(e) => onChange({ ...settings, demoMode: e.target.checked })} />
         Demo mode (show sample data)
       </label>
+    </section>
+  );
+}
+
+const isDesktop = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+/** "Start with Windows": the OS login entry is the source of truth, not our settings file. */
+function StartupSection() {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isDesktop()) return;
+    import("@tauri-apps/plugin-autostart")
+      .then(({ isEnabled }) => isEnabled())
+      .then(setEnabled)
+      .catch((e) => setError(errText(e)));
+  }, []);
+
+  if (!isDesktop()) return null;
+
+  async function toggle(on: boolean) {
+    setError(null);
+    try {
+      const { enable, disable, isEnabled } = await import("@tauri-apps/plugin-autostart");
+      await (on ? enable() : disable());
+      setEnabled(await isEnabled());
+    } catch (e) {
+      setError(errText(e));
+    }
+  }
+
+  return (
+    <section>
+      <h2>Startup</h2>
+      <label className="check">
+        <input type="checkbox" checked={!!enabled} disabled={enabled === null} onChange={(e) => toggle(e.target.checked)} />
+        Start with Windows (opens minimized when you log in)
+      </label>
+      {error && <div className="banner error">{error}</div>}
     </section>
   );
 }
