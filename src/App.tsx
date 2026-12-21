@@ -6,6 +6,7 @@ import { PlayerView } from "./components/PlayerView";
 import { TeamMatches } from "./components/TeamMatches";
 import { SettingsView } from "./components/SettingsView";
 import { Avatar } from "./components/common";
+import { UpdateBanner } from "./components/UpdateBanner";
 
 type View = { name: "overview" } | { name: "player"; playerId: string } | { name: "matches" } | { name: "settings" };
 
@@ -69,10 +70,12 @@ export default function App() {
           {data.lastUpdated && (
             <span className="muted small">Updated {new Date(data.lastUpdated).toLocaleTimeString()}</span>
           )}
+          <span className="muted small">v{__APP_VERSION__}</span>
         </div>
       </aside>
 
       <main>
+        <UpdateBanner />
         {usingDemo && view.name !== "settings" && (
           <div className="banner info">
             Showing demo data.{" "}

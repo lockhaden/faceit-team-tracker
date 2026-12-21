@@ -138,3 +138,5 @@ button.big { padding: 10px 20px; font-size: 15px; }
 .advanced { margin-top: 28px; max-width: 640px; border-top: 1px solid var(--border); padding-top: 12px; }
 .advanced summary { cursor: pointer; color: var(--muted); font-weight: 600; text-transform: uppercase; font-size: 13px; letter-spacing: 0.05em; }
 .advanced label { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
+.banner.update { display: flex; align-items: center; gap: 12px; border-color: var(--accent); }
+.banner.update span { flex: 1; }

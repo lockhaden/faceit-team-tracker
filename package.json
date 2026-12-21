@@ -1,7 +1,7 @@
 {
   "name": "faceit-team-tracker",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Open-source desktop app for tracking your team's FACEIT performance",
   "license": "MIT",
   "type": "module",
@@ -16,7 +16,9 @@
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-http": "^2.10.0",
+    "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-store": "^2.5.1",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "recharts": "^3.11.3"

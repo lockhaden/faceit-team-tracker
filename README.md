@@ -62,10 +62,21 @@ src/
 src-tauri/    Tauri (Rust) desktop shell
 ```
 
+## Updates
+
+The app checks GitHub Releases on launch and offers to install a newer version in one click.
+Settings are kept across updates.
+
 ## Releasing
 
-Push a tag like `v0.1.0`. The `release` workflow builds installers for all platforms and
-creates a draft GitHub release. No secrets are needed: every user enters their own API key.
+1. Bump the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`.
+2. Publish a GitHub release with a new tag that matches, e.g. `v0.1.2`. Do **not** mark it
+   as a pre-release, or the in-app updater will not see it.
+3. The `release` workflow builds signed installers for all platforms plus `latest.json`
+   (the update manifest) and attaches them to the release.
+
+The workflow needs the repository secret `TAURI_SIGNING_PRIVATE_KEY` (the updater signing
+key). If the key is lost, existing installs can no longer auto-update.
 
 ## Contributing
 
