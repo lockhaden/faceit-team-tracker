@@ -76,8 +76,8 @@ export default function App() {
         {usingDemo && view.name !== "settings" && (
           <div className="banner info">
             Showing demo data.{" "}
-            <button className="link" onClick={() => setView({ name: "settings" })}>Log in with FACEIT</button> and pick
-            your team to see real stats.
+            <button className="link" onClick={() => setView({ name: "settings" })}>Add your API key and team URL</button>{" "}
+            to see real stats.
           </div>
         )}
         {data.errors.team && view.name !== "settings" && (
@@ -86,7 +86,7 @@ export default function App() {
         {noRoster && view.name !== "settings" ? (
           <div className="page empty">
             <h1>Pick a team to track</h1>
-            <p className="muted">Log in with FACEIT and choose one of your CS2 teams, or build a custom roster.</p>
+            <p className="muted">Paste your FACEIT team page URL in Settings, or build a custom roster.</p>
             <button className="primary" onClick={() => setView({ name: "settings" })}>Choose team</button>
           </div>
         ) : view.name === "overview" ? (

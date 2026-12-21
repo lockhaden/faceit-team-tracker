@@ -1,7 +1,6 @@
 import type {
   FaceitMatchStatsItem,
   FaceitTeam,
-  FaceitTeamSummary,
   TrackedTeam,
   FaceitMatchStatsPage,
   FaceitPlayer,
@@ -12,9 +11,6 @@ import type {
 export const FACEIT_BASE_URL = "https://open.faceit.com/data/v4";
 /** The app tracks Counter-Strike 2 only. */
 export const GAME = "cs2";
-
-/** Key baked into release builds (a FACEIT client-side key). Users can override it in Settings. */
-export const BUILT_IN_API_KEY: string = import.meta.env.VITE_FACEIT_API_KEY ?? "";
 
 export class FaceitApiError extends Error {
   constructor(
@@ -82,15 +78,10 @@ export class FaceitClient {
     return toRosterPlayer(p, GAME);
   }
 
-  /** FACEIT teams the player is a member of, CS2 teams only. */
-  async getPlayerTeams(playerId: string): Promise<TrackedTeam[]> {
-    const page = await this.get<{ items: FaceitTeamSummary[] }>(
-      `/players/${encodeURIComponent(playerId)}/teams`,
-      { offset: 0, limit: 100 },
-    );
-    return (page.items ?? [])
-      .filter((t) => !t.game || t.game === GAME)
-      .map((t) => ({ teamId: t.team_id, name: t.name || t.nickname || "Unnamed team", avatar: t.avatar || undefined }));
+  /** Team name and logo, for showing which team is tracked. */
+  async getTeam(teamId: string): Promise<TrackedTeam> {
+    const t = await this.get<FaceitTeam>(`/teams/${encodeURIComponent(teamId)}`);
+    return { teamId: t.team_id, name: t.name || t.nickname || "Unnamed team", avatar: t.avatar || undefined };
   }
 
   /** Current members of a FACEIT team, as roster entries (ELO is filled in later per player). */
@@ -160,4 +151,18 @@ export function parseMatchStats(item: FaceitMatchStatsItem): PlayerMatch | null 
     rounds,
     score: String(s["Score"] ?? ""),
   };
+}
+
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+/**
+ * Pull the team id out of whatever the user pasted: a FACEIT team page URL
+ * (https://www.faceit.com/en/teams/<id>, with or without extra path) or the bare id.
+ */
+export function parseTeamUrl(input: string): string | null {
+  const text = input.trim();
+  const afterTeams = text.match(/\/teams\/([^/?#\s]+)/i);
+  const candidate = afterTeams ? afterTeams[1] : text;
+  const id = candidate.match(UUID);
+  return id ? id[0].toLowerCase() : null;
 }

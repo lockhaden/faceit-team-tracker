@@ -1,16 +1,8 @@
 import type { RosterPlayer, TrackedTeam } from "../api/types";
-import type { AuthIdentity } from "../api/auth";
-import { BUILT_IN_API_KEY } from "../api/faceit";
-
-export const BUILT_IN_CLIENT_ID: string = import.meta.env.VITE_FACEIT_CLIENT_ID ?? "";
 
 export interface Settings {
-  /** User's own Data API key. Empty means use the key built into the app, if any. */
+  /** The user's own FACEIT Data API key, entered in the app. */
   apiKey: string;
-  /** Override for the FACEIT Connect client ID (for forks and self-builds). */
-  oauthClientId: string;
-  /** Who is logged in (or picked by nickname). */
-  account: AuthIdentity | null;
   /** FACEIT team being tracked. When set, the roster follows the team's members. */
   team: TrackedTeam | null;
   matchLimit: number;
@@ -21,18 +13,15 @@ export interface Settings {
   demoMode: boolean;
 }
 
-export const effectiveApiKey = (s: Settings) => s.apiKey.trim() || BUILT_IN_API_KEY;
-export const effectiveClientId = (s: Settings) => s.oauthClientId.trim() || BUILT_IN_CLIENT_ID;
+export const effectiveApiKey = (s: Settings) => s.apiKey.trim();
 
 export const DEFAULT_SETTINGS: Settings = {
   apiKey: "",
-  oauthClientId: "",
-  account: null,
   team: null,
   matchLimit: 30,
   minTogether: 3,
   roster: [],
-  demoMode: !BUILT_IN_API_KEY,
+  demoMode: true,
 };
 
 const STORE_FILE = "settings.json";

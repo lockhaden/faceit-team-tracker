@@ -8,15 +8,11 @@
   "permissions": [
     "core:default",
     "store:default",
-    "opener:default",
     {
       "identifier": "http:default",
       "allow": [
         {
           "url": "https://open.faceit.com/*"
-        },
-        {
-          "url": "https://api.faceit.com/auth/*"
         }
       ]
     }
