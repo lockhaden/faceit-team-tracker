@@ -72,11 +72,10 @@ Settings are kept across updates.
 
 ## Releasing
 
-1. Bump the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`.
-2. Publish a GitHub release with a new tag that matches, e.g. `v0.1.2`. Do **not** mark it
-   as a pre-release, or the in-app updater will not see it.
-3. The `release` workflow builds signed installers for all platforms plus `latest.json`
-   (the update manifest) and attaches them to the release.
+Releases are automatic. Bump the version in `package.json`, `src-tauri/tauri.conf.json` and
+`src-tauri/Cargo.toml` and push to `main`. The `release` workflow sees the new version, builds
+signed installers for every platform plus `latest.json` (the update manifest), and publishes
+release `v<version>`. Pushes that don't change the version don't create a release.
 
 The workflow needs the repository secret `TAURI_SIGNING_PRIVATE_KEY` (the updater signing
 key). If the key is lost, existing installs can no longer auto-update.
