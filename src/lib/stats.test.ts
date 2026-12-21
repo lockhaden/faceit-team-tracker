@@ -63,3 +63,44 @@ describe("parseMatchStats", () => {
     expect(parseMatchStats({ stats: {} })).toBeNull();
   });
 });
+
+import { mapLines } from "./stats";
+import { parseLifetime } from "../api/faceit";
+import { playerRangeStats, sliceMatches } from "./range";
+
+describe("mapLines", () => {
+  it("groups by normalised map name", () => {
+    const lines = mapLines([m({ map: "de_mirage" }), m({ map: "de_mirage", won: false }), m({ map: "de_nuke" })]);
+    expect(lines[0]).toMatchObject({ key: "mirage", label: "Mirage", matches: 2, wins: 1, winRate: 50 });
+  });
+});
+
+describe("parseLifetime", () => {
+  it("reads overall and 5v5 map segments", () => {
+    const l = parseLifetime({
+      lifetime: { Matches: "812", "Win Rate %": "53", "Average K/D Ratio": "1.12", "Average Headshots %": "47", ADR: "81.4" },
+      segments: [
+        { type: "Map", mode: "5v5", label: "Mirage", stats: { Matches: "200", Wins: "110", "Win Rate %": "55", "Average K/D Ratio": "1.2" } },
+        { type: "Map", mode: "2v2", label: "Mirage", stats: { Matches: "5" } },
+      ],
+    });
+    expect(l.overall).toMatchObject({ matches: 812, winRate: 53, kd: 1.12, adr: 81.4, wins: 430 });
+    expect(l.maps).toHaveLength(1);
+    expect(l.maps[0]).toMatchObject({ key: "mirage", matches: 200, wins: 110, kd: 1.2 });
+  });
+});
+
+describe("game range", () => {
+  const ms = Array.from({ length: 60 }, (_, i) => m({ matchId: String(i), playedAt: i }));
+  it("keeps the newest N matches", () => {
+    const s = sliceMatches(ms, 30);
+    expect(s).toHaveLength(30);
+    expect(s[0].playedAt).toBe(59);
+  });
+  it("uses lifetime stats for all games when available", () => {
+    const life = parseLifetime({ lifetime: { Matches: "900", "Win Rate %": "51" }, segments: [] });
+    expect(playerRangeStats(ms, life, "all").overall.matches).toBe(900);
+    expect(playerRangeStats(ms, undefined, "all").overall.matches).toBe(60);
+    expect(playerRangeStats(ms, life, 50).overall.matches).toBe(50);
+  });
+});

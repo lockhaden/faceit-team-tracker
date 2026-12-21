@@ -7,8 +7,15 @@ import { TeamMatches } from "./components/TeamMatches";
 import { SettingsView } from "./components/SettingsView";
 import { Avatar } from "./components/common";
 import { UpdateBanner } from "./components/UpdateBanner";
+import { RangeSelect } from "./components/RangeSelect";
+import { OpponentsView } from "./components/OpponentsView";
 
-type View = { name: "overview" } | { name: "player"; playerId: string } | { name: "matches" } | { name: "settings" };
+type View =
+  | { name: "overview" }
+  | { name: "player"; playerId: string }
+  | { name: "matches" }
+  | { name: "opponents" }
+  | { name: "settings" };
 
 export default function App() {
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -48,6 +55,9 @@ export default function App() {
           <button className={view.name === "matches" ? "active" : ""} onClick={() => setView({ name: "matches" })}>
             Team matches
           </button>
+          <button className={view.name === "opponents" ? "active" : ""} onClick={() => setView({ name: "opponents" })}>
+            Opponents
+          </button>
           <button className={view.name === "settings" ? "active" : ""} onClick={() => setView({ name: "settings" })}>
             Settings
           </button>
@@ -86,6 +96,11 @@ export default function App() {
         {data.errors.team && view.name !== "settings" && (
           <div className="banner error">Could not load team members: {data.errors.team}</div>
         )}
+        {view.name !== "settings" && !noRoster && (
+          <div className="toolbar">
+            <RangeSelect value={s.range} onChange={(range) => update({ ...s, range })} />
+          </div>
+        )}
         {noRoster && view.name !== "settings" ? (
           <div className="page empty">
             <h1>Pick a team to track</h1>
@@ -93,11 +108,13 @@ export default function App() {
             <button className="primary" onClick={() => setView({ name: "settings" })}>Choose team</button>
           </div>
         ) : view.name === "overview" ? (
-          <Overview data={data} minTogether={s.minTogether} onSelectPlayer={(id) => setView({ name: "player", playerId: id })} />
+          <Overview data={data} range={s.range} minTogether={s.minTogether} onSelectPlayer={(id) => setView({ name: "player", playerId: id })} />
         ) : view.name === "player" ? (
-          <PlayerView data={data} playerId={view.playerId} onBack={() => setView({ name: "overview" })} />
+          <PlayerView data={data} range={s.range} playerId={view.playerId} onBack={() => setView({ name: "overview" })} />
         ) : view.name === "matches" ? (
-          <TeamMatches data={data} minTogether={s.minTogether} />
+          <TeamMatches data={data} range={s.range} minTogether={s.minTogether} />
+        ) : view.name === "opponents" ? (
+          settings && <OpponentsView data={data} settings={settings} onChange={update} />
         ) : (
           settings && <SettingsView settings={settings} onChange={update} />
         )}

@@ -2,15 +2,20 @@ import { useMemo } from "react";
 import type { TeamData } from "../state/useTeamData";
 import { mapLabel, teamMatches } from "../lib/stats";
 import { formatDate, kdClass } from "./common";
+import type { GameRange } from "../state/settings";
+import { rangeLabel, sliceByPlayer } from "../lib/range";
 
-export function TeamMatches({ data, minTogether }: { data: TeamData; minTogether: number }) {
-  const matches = useMemo(() => teamMatches(data.matchesByPlayer, minTogether), [data, minTogether]);
+export function TeamMatches({ data, minTogether, range }: { data: TeamData; minTogether: number; range: GameRange }) {
+  const matches = useMemo(
+    () => teamMatches(sliceByPlayer(data.matchesByPlayer, range), minTogether),
+    [data, minTogether, range],
+  );
   const nick = (id: string) => data.roster.find((p) => p.playerId === id)?.nickname ?? id;
 
   return (
     <div className="page">
       <h1>Team matches</h1>
-      <p className="muted">Games where {minTogether} or more roster players were on the same side.</p>
+      <p className="muted">Games where {minTogether} or more roster players were on the same side · {range === "all" ? "last 100 games" : rangeLabel(range)}.</p>
       {matches.length === 0 && <p className="muted">None found in the loaded history.</p>}
       <div className="match-list">
         {matches.map((m) => (

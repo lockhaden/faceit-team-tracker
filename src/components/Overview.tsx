@@ -1,39 +1,69 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { TeamData } from "../state/useTeamData";
-import { form, mapLabel, mapRecords, summarize, teamMatches } from "../lib/stats";
+import type { GameRange } from "../state/settings";
+import { fmt, form, mapLabel, mapRecords, teamMatches, type StatLine } from "../lib/stats";
+import { playerRangeStats, rangeLabel, sliceByPlayer } from "../lib/range";
 import { Avatar, Form, LevelBadge, StatTile, kdClass } from "./common";
+
+type MatrixMetric = "winRate" | "kd" | "adr" | "matches";
+const METRICS: { key: MatrixMetric; label: string }[] = [
+  { key: "winRate", label: "Win %" },
+  { key: "kd", label: "K/D" },
+  { key: "adr", label: "ADR" },
+  { key: "matches", label: "Matches" },
+];
 
 export function Overview({
   data,
+  range,
   minTogether,
   onSelectPlayer,
 }: {
   data: TeamData;
+  range: GameRange;
   minTogether: number;
   onSelectPlayer: (id: string) => void;
 }) {
+  const [metric, setMetric] = useState<MatrixMetric>("winRate");
   const rows = useMemo(
     () =>
       data.roster.map((p) => {
         const matches = data.matchesByPlayer[p.playerId] ?? [];
-        return { player: p, summary: summarize(matches), form: form(matches) };
+        const stats = playerRangeStats(matches, data.lifetimeByPlayer[p.playerId], range);
+        return { player: p, stats, form: form(matches) };
       }),
-    [data],
+    [data, range],
   );
-  const team = useMemo(() => teamMatches(data.matchesByPlayer, minTogether), [data, minTogether]);
+  const team = useMemo(
+    () => teamMatches(sliceByPlayer(data.matchesByPlayer, range), minTogether),
+    [data, range, minTogether],
+  );
   const maps = useMemo(() => mapRecords(team), [team]);
   const teamWins = team.filter((m) => m.won).length;
-  const avgElo = Math.round(
-    rows.reduce((a, r) => a + (r.player.elo ?? 0), 0) / Math.max(rows.filter((r) => r.player.elo).length, 1),
-  );
+  const withElo = rows.filter((r) => r.player.elo);
+  const avgElo = Math.round(withElo.reduce((a, r) => a + (r.player.elo ?? 0), 0) / Math.max(withElo.length, 1));
   const bestMap = maps.filter((m) => m.played >= 2).sort((a, b) => b.winRate - a.winRate)[0];
+
+  // Map columns: every map anyone played, most played first.
+  const mapColumns = useMemo(() => {
+    const totals = new Map<string, { label: string; matches: number }>();
+    for (const r of rows)
+      for (const l of r.stats.maps) {
+        const t = totals.get(l.key) ?? { label: l.label, matches: 0 };
+        t.matches += l.matches;
+        totals.set(l.key, t);
+      }
+    return [...totals.entries()].sort((a, b) => b[1].matches - a[1].matches).map(([key, t]) => ({ key, label: t.label }));
+  }, [rows]);
+
+  const teamNote = range === "all" ? " (from the last 100 games)" : "";
 
   return (
     <div className="page">
       <h1>Team overview</h1>
       <div className="tiles">
         <StatTile label="Average ELO" value={avgElo || "–"} />
-        <StatTile label="Team matches" value={team.length} hint={`${minTogether}+ of you in the same game`} />
+        <StatTile label="Team matches" value={team.length} hint={`${minTogether}+ of you together${teamNote}`} />
         <StatTile
           label="Team win rate"
           value={team.length ? `${Math.round((teamWins / team.length) * 100)}%` : "–"}
@@ -46,7 +76,7 @@ export function Overview({
         />
       </div>
 
-      <h2>Roster</h2>
+      <h2>Roster · {rangeLabel(range)}</h2>
       <table className="table clickable">
         <thead>
           <tr>
@@ -63,34 +93,73 @@ export function Overview({
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ player, summary, form: f }) => (
-            <tr key={player.playerId} onClick={() => onSelectPlayer(player.playerId)}>
-              <td>
-                <span className="player-cell">
-                  <Avatar player={player} size={28} />
-                  {player.nickname}
-                  {data.errors[player.playerId] && (
-                    <span className="error-dot" title={data.errors[player.playerId]}>!</span>
-                  )}
-                </span>
-              </td>
-              <td><LevelBadge level={player.skillLevel} /></td>
-              <td className="num">{player.elo ?? "–"}</td>
-              <td className="num">{summary.matches}</td>
-              <td className="num">{summary.winRate}</td>
-              <td className={`num ${kdClass(summary.kd)}`}>{summary.kd.toFixed(2)}</td>
-              <td className="num">{summary.kr.toFixed(2)}</td>
-              <td className="num">{summary.adr}</td>
-              <td className="num">{summary.hsPercent}</td>
-              <td><Form results={f} /></td>
-            </tr>
-          ))}
+          {rows.map(({ player, stats, form: f }) => {
+            const s = stats.overall;
+            return (
+              <tr key={player.playerId} onClick={() => onSelectPlayer(player.playerId)}>
+                <td>
+                  <span className="player-cell">
+                    <Avatar player={player} size={28} />
+                    {player.nickname}
+                    {data.errors[player.playerId] && (
+                      <span className="error-dot" title={data.errors[player.playerId]}>!</span>
+                    )}
+                  </span>
+                </td>
+                <td><LevelBadge level={player.skillLevel} /></td>
+                <td className="num">{player.elo ?? "–"}</td>
+                <td className="num">{s.matches}</td>
+                <td className="num">{fmt(s.winRate)}</td>
+                <td className={`num ${s.kd !== null ? kdClass(s.kd) : ""}`}>{fmt(s.kd, 2)}</td>
+                <td className="num">{fmt(s.kr, 2)}</td>
+                <td className="num">{fmt(s.adr)}</td>
+                <td className="num">{fmt(s.hsPercent)}</td>
+                <td><Form results={f} /></td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
 
-      <h2>Map pool (team matches)</h2>
+      <div className="section-head">
+        <h2>Maps by player · {rangeLabel(range)}</h2>
+        <div className="segmented">
+          {METRICS.map((m) => (
+            <button key={m.key} className={m.key === metric ? "active" : ""} onClick={() => setMetric(m.key)}>
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {mapColumns.length === 0 ? (
+        <p className="muted">No map data yet.</p>
+      ) : (
+        <div className="table-scroll">
+          <table className="table matrix">
+            <thead>
+              <tr>
+                <th>Player</th>
+                {mapColumns.map((c) => <th key={c.key} className="num">{c.label}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ player, stats }) => (
+                <tr key={player.playerId}>
+                  <td>{player.nickname}</td>
+                  {mapColumns.map((c) => {
+                    const l = stats.maps.find((m) => m.key === c.key);
+                    return <MatrixCell key={c.key} line={l} metric={metric} />;
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <h2>Map pool (team matches{teamNote})</h2>
       {maps.length === 0 ? (
-        <p className="muted">No team matches yet in the loaded history.</p>
+        <p className="muted">No team matches in this range.</p>
       ) : (
         <div className="maps">
           {maps.map((m) => (
@@ -107,5 +176,22 @@ export function Overview({
         </div>
       )}
     </div>
+  );
+}
+
+/** One player × map cell, tinted green/red by how good the value is. */
+function MatrixCell({ line, metric }: { line?: StatLine; metric: MatrixMetric }) {
+  if (!line || line.matches === 0) return <td className="num muted">–</td>;
+  const value = line[metric];
+  let tone = "";
+  if (metric === "winRate") tone = line.winRate >= 55 ? "good" : line.winRate < 45 ? "bad" : "";
+  if (metric === "kd" && line.kd !== null) tone = kdClass(line.kd);
+  if (metric === "adr" && line.adr !== null) tone = line.adr >= 85 ? "good" : line.adr < 70 ? "bad" : "";
+  const text = metric === "kd" ? fmt(value, 2) : metric === "matches" ? String(value) : fmt(value);
+  return (
+    <td className={`num ${tone}`} title={`${line.matches} matches`}>
+      {text}
+      {metric !== "matches" && <span className="cell-sub">{line.matches}</span>}
+    </td>
   );
 }

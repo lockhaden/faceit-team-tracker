@@ -79,3 +79,9 @@ export interface TrackedTeam {
   name: string;
   avatar?: string;
 }
+
+/** GET /players/{id}/stats/{game}: lifetime totals plus per-map segments. Values are strings. */
+export interface FaceitLifetimeStats {
+  lifetime?: Record<string, string | number | undefined>;
+  segments?: { type?: string; mode?: string; label?: string; stats?: Record<string, string | number | undefined> }[];
+}

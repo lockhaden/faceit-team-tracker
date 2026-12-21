@@ -14,7 +14,9 @@ map win rates and the matches you played together, all in one place.
 - **Track any FACEIT team** by pasting its link; the roster follows the team's members.
 - **Custom roster** if you play as a stack without a FACEIT team: add players by nickname.
 - **Roster overview**: ELO, level, win rate, K/D, K/R, ADR, HS % and last-5 form for every player.
-- **Player pages**: rolling-average trend charts, per-map win rates and recent match history.
+- **Player pages**: per-map stats (matches, win %, K/D, K/R, ADR, HS %), trend charts and match history.
+- **Game range**: switch every view between the last 30, 50 or 100 games or all games (lifetime).
+- **Opponents**: paste a rival team's link to compare both rosters map by map, with suggested picks and bans.
 - **Team matches**: finds the games where 2–5 of you were on the same side, with each lineup's stats.
 - **Map pool**: team win rate per map, so you know what to pick and ban.
 - **Demo mode**: try the app with sample data before you have an API key.
@@ -29,7 +31,7 @@ map win rates and the matches you played together, all in one place.
    and paste it under **Your team**. No team? Add players by nickname instead.
 4. Browse the overview, player pages and team matches. Hit **Refresh** for new games.
 
-| Player page | Settings |
+| Player page | Opponents |
 | --- | --- |
 | ![Player](docs/screenshot-player.png) | ![Settings](docs/screenshot-settings.png) |
 

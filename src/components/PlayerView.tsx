@@ -2,7 +2,10 @@ import { useMemo, useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { PlayerMatch } from "../api/types";
 import type { TeamData } from "../state/useTeamData";
-import { mapLabel, mapRecords, rolling, summarize } from "../lib/stats";
+import type { GameRange } from "../state/settings";
+import { fmt, mapLabel, rolling } from "../lib/stats";
+import { playerRangeStats, rangeLabel } from "../lib/range";
+import { MapTable } from "./MapTable";
 import { Avatar, LevelBadge, StatTile, formatDate, kdClass } from "./common";
 
 const METRICS: { key: string; label: string; pick: (m: PlayerMatch) => number }[] = [
@@ -12,13 +15,27 @@ const METRICS: { key: string; label: string; pick: (m: PlayerMatch) => number }[
   { key: "hs", label: "HS %", pick: (m) => m.hsPercent },
 ];
 
-export function PlayerView({ data, playerId, onBack }: { data: TeamData; playerId: string; onBack: () => void }) {
+export function PlayerView({
+  data,
+  playerId,
+  range,
+  onBack,
+}: {
+  data: TeamData;
+  playerId: string;
+  range: GameRange;
+  onBack: () => void;
+}) {
   const player = data.roster.find((p) => p.playerId === playerId);
-  const matches = data.matchesByPlayer[playerId] ?? [];
   const [metric, setMetric] = useState(METRICS[0]);
-  const summary = useMemo(() => summarize(matches), [matches]);
+  const stats = useMemo(
+    () => playerRangeStats(data.matchesByPlayer[playerId] ?? [], data.lifetimeByPlayer[playerId], range),
+    [data, playerId, range],
+  );
+  const summary = stats.overall;
+  const matches = stats.matches;
   const trend = useMemo(() => rolling(matches, metric.pick, 5), [matches, metric]);
-  const maps = useMemo(() => mapRecords(matches), [matches]);
+  const recentNote = stats.source === "lifetime" ? ` (last ${matches.length} games)` : "";
 
   if (!player) return <div className="page">Player not found.</div>;
 
@@ -39,15 +56,22 @@ export function PlayerView({ data, playerId, onBack }: { data: TeamData; playerI
 
       <div className="tiles">
         <StatTile label="Matches" value={summary.matches} hint={`${summary.wins}W ${summary.matches - summary.wins}L`} />
-        <StatTile label="Win rate" value={`${summary.winRate}%`} />
-        <StatTile label="K/D" value={summary.kd.toFixed(2)} />
-        <StatTile label="ADR" value={summary.adr} />
-        <StatTile label="HS %" value={summary.hsPercent} />
-        <StatTile label="Avg kills" value={summary.avgKills} />
+        <StatTile label="Win rate" value={`${fmt(summary.winRate)}%`} />
+        <StatTile label="K/D" value={fmt(summary.kd, 2)} />
+        <StatTile label="ADR" value={fmt(summary.adr)} />
+        <StatTile label="HS %" value={fmt(summary.hsPercent)} />
+        <StatTile label="Avg kills" value={fmt(summary.avgKills)} />
       </div>
+      <p className="muted small">
+        {rangeLabel(range)}
+        {stats.source === "lifetime" ? " · lifetime stats from FACEIT" : ""}
+      </p>
+
+      <h2>Per-map stats · {rangeLabel(range)}</h2>
+      <MapTable lines={stats.maps} overall={summary} />
 
       <div className="section-head">
-        <h2>Trend (5-match rolling average)</h2>
+        <h2>Trend (5-match rolling average){recentNote}</h2>
         <div className="segmented">
           {METRICS.map((m) => (
             <button key={m.key} className={m.key === metric.key ? "active" : ""} onClick={() => setMetric(m)}>
@@ -72,18 +96,7 @@ export function PlayerView({ data, playerId, onBack }: { data: TeamData; playerI
         </ResponsiveContainer>
       </div>
 
-      <h2>Maps</h2>
-      <div className="maps">
-        {maps.map((m) => (
-          <div key={m.map} className="map-row">
-            <span className="map-name">{mapLabel(m.map)}</span>
-            <span className="bar"><span className="bar-fill" style={{ width: `${m.winRate}%` }} /></span>
-            <span className="map-meta">{m.winRate}% · {m.wins}-{m.played - m.wins}</span>
-          </div>
-        ))}
-      </div>
-
-      <h2>Recent matches</h2>
+      <h2>Matches{recentNote}</h2>
       <table className="table">
         <thead>
           <tr>

@@ -1,13 +1,21 @@
 import type { RosterPlayer, TrackedTeam } from "../api/types";
 
+/** How many recent games the stats cover. "all" uses FACEIT's lifetime stats. */
+export type GameRange = 30 | 50 | 100 | "all";
+export const GAME_RANGES: GameRange[] = [30, 50, 100, "all"];
+/** Most matches we fetch per player (FACEIT's page size). */
+export const MAX_RECENT = 100;
+
 export interface Settings {
   /** The user's own FACEIT Data API key, entered in the app. */
   apiKey: string;
   /** FACEIT team being tracked. When set, the roster follows the team's members. */
   team: TrackedTeam | null;
-  matchLimit: number;
+  range: GameRange;
   /** Minimum roster players in one match for it to count as a team match. */
   minTogether: number;
+  /** Opponent teams looked at recently, newest first. */
+  recentOpponents: TrackedTeam[];
   /** Manual roster, used when no FACEIT team is selected. */
   roster: RosterPlayer[];
   demoMode: boolean;
@@ -18,7 +26,8 @@ export const effectiveApiKey = (s: Settings) => s.apiKey.trim();
 export const DEFAULT_SETTINGS: Settings = {
   apiKey: "",
   team: null,
-  matchLimit: 30,
+  range: 30,
+  recentOpponents: [],
   minTogether: 3,
   roster: [],
   demoMode: true,
@@ -39,10 +48,10 @@ export async function loadSettings(): Promise<Settings> {
       const { load } = await import("@tauri-apps/plugin-store");
       const store = await load(STORE_FILE);
       const saved = await store.get<Partial<Settings>>(KEY);
-      return { ...DEFAULT_SETTINGS, ...saved };
+      return migrate({ ...DEFAULT_SETTINGS, ...saved });
     }
     const raw = localStorage.getItem(KEY);
-    return { ...DEFAULT_SETTINGS, ...(raw ? JSON.parse(raw) : {}) };
+    return migrate({ ...DEFAULT_SETTINGS, ...(raw ? JSON.parse(raw) : {}) });
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
@@ -57,4 +66,10 @@ export async function saveSettings(settings: Settings): Promise<void> {
     return;
   }
   localStorage.setItem(KEY, JSON.stringify(settings));
+}
+
+function migrate(s: Settings & { matchLimit?: number }): Settings {
+  const { matchLimit: _old, ...rest } = s;
+  if (!GAME_RANGES.includes(rest.range)) rest.range = DEFAULT_SETTINGS.range;
+  return rest;
 }

@@ -197,12 +197,6 @@ function TrackingSection({ settings, onChange }: SectionProps) {
       <h2>Tracking</h2>
       <div className="grid2">
         <label>
-          Matches per player
-          <select value={settings.matchLimit} onChange={(e) => onChange({ ...settings, matchLimit: Number(e.target.value) })}>
-            {[20, 30, 50, 100].map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-        </label>
-        <label>
           Team match = at least
           <select value={settings.minTogether} onChange={(e) => onChange({ ...settings, minTogether: Number(e.target.value) })}>
             {[2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} roster players</option>)}

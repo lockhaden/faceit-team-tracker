@@ -1,5 +1,7 @@
+import { mapKey, type StatLine } from "../lib/stats";
 import type {
   FaceitMatchStatsItem,
+  FaceitLifetimeStats,
   FaceitTeam,
   TrackedTeam,
   FaceitMatchStatsPage,
@@ -96,6 +98,12 @@ export class FaceitClient {
     }));
   }
 
+  /** Stats over every CS2 match the player has played, overall and per map. */
+  async getLifetime(playerId: string): Promise<LifetimeStats> {
+    const raw = await this.get<FaceitLifetimeStats>(`/players/${encodeURIComponent(playerId)}/stats/${GAME}`);
+    return parseLifetime(raw);
+  }
+
   /** Most recent matches with per-match stats, newest first. FACEIT caps `limit` at 100. */
   async getRecentMatches(playerId: string, limit = 30): Promise<PlayerMatch[]> {
     const page = await this.get<FaceitMatchStatsPage>(
@@ -165,4 +173,50 @@ export function parseTeamUrl(input: string): string | null {
   const candidate = afterTeams ? afterTeams[1] : text;
   const id = candidate.match(UUID);
   return id ? id[0].toLowerCase() : null;
+}
+
+export interface LifetimeStats {
+  overall: StatLine;
+  maps: StatLine[];
+}
+
+type RawStats = Record<string, string | number | undefined>;
+const pick = (s: RawStats, ...keys: string[]): number | null => {
+  for (const k of keys) {
+    if (s[k] === undefined || s[k] === "") continue;
+    const n = num(s[k]);
+    if (Number.isFinite(n)) return n;
+  }
+  return null;
+};
+
+function lifetimeLine(key: string, label: string, s: RawStats): StatLine {
+  const matches = pick(s, "Matches", "Total Matches") ?? 0;
+  const winRate = pick(s, "Win Rate %") ?? 0;
+  const wins = pick(s, "Wins") ?? Math.round((winRate / 100) * matches);
+  const kills = pick(s, "Kills", "Total Kills with extended stats");
+  const deaths = pick(s, "Deaths");
+  const rounds = pick(s, "Rounds", "Total Rounds with extended stats");
+  return {
+    key,
+    label,
+    matches,
+    wins,
+    winRate,
+    kd: pick(s, "Average K/D Ratio", "K/D Ratio") ?? (kills !== null && deaths ? kills / deaths : null),
+    adr: pick(s, "ADR", "Average ADR"),
+    hsPercent: pick(s, "Average Headshots %", "Headshots %"),
+    kr: pick(s, "Average K/R Ratio", "K/R Ratio") ?? (kills !== null && rounds ? Math.round((kills / rounds) * 100) / 100 : null),
+    avgKills: pick(s, "Average Kills") ?? (kills !== null && matches ? Math.round((kills / matches) * 10) / 10 : null),
+  };
+}
+
+/** Lifetime stats from FACEIT. Only 5v5 map segments are kept. */
+export function parseLifetime(raw: FaceitLifetimeStats): LifetimeStats {
+  const maps = (raw.segments ?? [])
+    .filter((seg) => (seg.type ?? "Map") === "Map" && (!seg.mode || seg.mode === "5v5") && seg.label)
+    .map((seg) => lifetimeLine(mapKey(seg.label!), seg.label!, seg.stats ?? {}))
+    .filter((l) => l.matches > 0)
+    .sort((a, b) => b.matches - a.matches);
+  return { overall: lifetimeLine("all", "All maps", raw.lifetime ?? {}), maps };
 }
