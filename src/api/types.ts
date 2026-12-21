@@ -52,3 +52,30 @@ export interface RosterPlayer {
   elo?: number;
   skillLevel?: number;
 }
+
+export interface FaceitTeamSummary {
+  team_id: string;
+  name: string;
+  nickname?: string;
+  avatar?: string;
+  game?: string;
+}
+
+export interface FaceitTeamMember {
+  user_id: string;
+  nickname: string;
+  avatar?: string;
+  country?: string;
+  skill_level?: number;
+}
+
+export interface FaceitTeam extends FaceitTeamSummary {
+  leader?: string;
+  members?: FaceitTeamMember[];
+}
+
+export interface TrackedTeam {
+  teamId: string;
+  name: string;
+  avatar?: string;
+}

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { FaceitClient } from "../api/faceit";
 import { DEMO_ROSTER, demoMatches } from "../api/demo";
 import type { PlayerMatch, RosterPlayer } from "../api/types";
-import type { Settings } from "./settings";
+import { effectiveApiKey, type Settings } from "./settings";
 
 export interface TeamData {
   roster: RosterPlayer[];
@@ -33,14 +33,23 @@ export function useTeamData(settings: Settings | null): TeamData {
       let nextRoster: RosterPlayer[];
       const nextMatches: Record<string, PlayerMatch[]> = {};
 
-      if (s.demoMode || !s.apiKey) {
+      const apiKey = effectiveApiKey(s);
+      if (s.demoMode || !apiKey) {
         nextRoster = DEMO_ROSTER;
         for (const p of nextRoster) nextMatches[p.playerId] = demoMatches(p.playerId, s.matchLimit);
       } else {
-        const client = new FaceitClient(s.apiKey, s.game);
+        const client = new FaceitClient(apiKey);
+        let base = s.roster;
+        if (s.team) {
+          try {
+            base = await client.getTeamMembers(s.team.teamId);
+          } catch (e) {
+            nextErrors.team = e instanceof Error ? e.message : String(e);
+          }
+        }
         // One player at a time keeps us well under FACEIT's rate limits.
         nextRoster = [];
-        for (const p of s.roster) {
+        for (const p of base) {
           try {
             const fresh = await client.getPlayer(p.playerId);
             nextRoster.push(fresh);

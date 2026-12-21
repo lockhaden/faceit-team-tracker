@@ -1,5 +1,8 @@
 import type {
   FaceitMatchStatsItem,
+  FaceitTeam,
+  FaceitTeamSummary,
+  TrackedTeam,
   FaceitMatchStatsPage,
   FaceitPlayer,
   PlayerMatch,
@@ -7,7 +10,11 @@ import type {
 } from "./types";
 
 export const FACEIT_BASE_URL = "https://open.faceit.com/data/v4";
-export const DEFAULT_GAME = "cs2";
+/** The app tracks Counter-Strike 2 only. */
+export const GAME = "cs2";
+
+/** Key baked into release builds (a FACEIT client-side key). Users can override it in Settings. */
+export const BUILT_IN_API_KEY: string = import.meta.env.VITE_FACEIT_API_KEY ?? "";
 
 export class FaceitApiError extends Error {
   constructor(
@@ -39,7 +46,6 @@ export class FaceitClient {
 
   constructor(
     private apiKey: string,
-    private game: string = DEFAULT_GAME,
     fetchFn?: FetchFn,
   ) {
     this.fetchFn = fetchFn ? Promise.resolve(fetchFn) : resolveFetch();
@@ -67,19 +73,42 @@ export class FaceitClient {
   }
 
   async findPlayerByNickname(nickname: string): Promise<RosterPlayer> {
-    const p = await this.get<FaceitPlayer>("/players", { nickname, game: this.game });
-    return toRosterPlayer(p, this.game);
+    const p = await this.get<FaceitPlayer>("/players", { nickname, game: GAME });
+    return toRosterPlayer(p, GAME);
   }
 
   async getPlayer(playerId: string): Promise<RosterPlayer> {
     const p = await this.get<FaceitPlayer>(`/players/${encodeURIComponent(playerId)}`);
-    return toRosterPlayer(p, this.game);
+    return toRosterPlayer(p, GAME);
+  }
+
+  /** FACEIT teams the player is a member of, CS2 teams only. */
+  async getPlayerTeams(playerId: string): Promise<TrackedTeam[]> {
+    const page = await this.get<{ items: FaceitTeamSummary[] }>(
+      `/players/${encodeURIComponent(playerId)}/teams`,
+      { offset: 0, limit: 100 },
+    );
+    return (page.items ?? [])
+      .filter((t) => !t.game || t.game === GAME)
+      .map((t) => ({ teamId: t.team_id, name: t.name || t.nickname || "Unnamed team", avatar: t.avatar || undefined }));
+  }
+
+  /** Current members of a FACEIT team, as roster entries (ELO is filled in later per player). */
+  async getTeamMembers(teamId: string): Promise<RosterPlayer[]> {
+    const team = await this.get<FaceitTeam>(`/teams/${encodeURIComponent(teamId)}`);
+    return (team.members ?? []).map((m) => ({
+      playerId: m.user_id,
+      nickname: m.nickname,
+      avatar: m.avatar || undefined,
+      country: m.country,
+      skillLevel: m.skill_level,
+    }));
   }
 
   /** Most recent matches with per-match stats, newest first. FACEIT caps `limit` at 100. */
   async getRecentMatches(playerId: string, limit = 30): Promise<PlayerMatch[]> {
     const page = await this.get<FaceitMatchStatsPage>(
-      `/players/${encodeURIComponent(playerId)}/games/${this.game}/stats`,
+      `/players/${encodeURIComponent(playerId)}/games/${GAME}/stats`,
       { offset: 0, limit: Math.min(limit, 100) },
     );
     return (page.items ?? []).map(parseMatchStats).filter((m): m is PlayerMatch => m !== null);

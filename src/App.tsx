@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from "./state/settings";
+import { DEFAULT_SETTINGS, effectiveApiKey, loadSettings, saveSettings, type Settings } from "./state/settings";
 import { useTeamData } from "./state/useTeamData";
 import { Overview } from "./components/Overview";
 import { PlayerView } from "./components/PlayerView";
@@ -24,13 +24,22 @@ export default function App() {
   }
 
   const s = settings ?? DEFAULT_SETTINGS;
-  const usingDemo = s.demoMode || !s.apiKey;
-  const noRoster = !usingDemo && s.roster.length === 0;
+  const usingDemo = s.demoMode || !effectiveApiKey(s);
+  const noRoster = !usingDemo && !s.team && s.roster.length === 0;
 
   return (
     <div className="app">
       <aside className="sidebar">
-        <div className="brand">Team Tracker</div>
+        <div className="brand">
+          {s.team && !usingDemo ? (
+            <>
+              <Avatar player={{ playerId: s.team.teamId, nickname: s.team.name, avatar: s.team.avatar }} size={24} />
+              {s.team.name}
+            </>
+          ) : (
+            "Team Tracker"
+          )}
+        </div>
         <nav>
           <button className={view.name === "overview" ? "active" : ""} onClick={() => setView({ name: "overview" })}>
             Overview
@@ -66,15 +75,19 @@ export default function App() {
       <main>
         {usingDemo && view.name !== "settings" && (
           <div className="banner info">
-            Showing demo data. Add your FACEIT API key and roster in{" "}
-            <button className="link" onClick={() => setView({ name: "settings" })}>Settings</button>.
+            Showing demo data.{" "}
+            <button className="link" onClick={() => setView({ name: "settings" })}>Log in with FACEIT</button> and pick
+            your team to see real stats.
           </div>
+        )}
+        {data.errors.team && view.name !== "settings" && (
+          <div className="banner error">Could not load team members: {data.errors.team}</div>
         )}
         {noRoster && view.name !== "settings" ? (
           <div className="page empty">
-            <h1>No players yet</h1>
-            <p className="muted">Add your teammates by FACEIT nickname to start tracking.</p>
-            <button onClick={() => setView({ name: "settings" })}>Add players</button>
+            <h1>Pick a team to track</h1>
+            <p className="muted">Log in with FACEIT and choose one of your CS2 teams, or build a custom roster.</p>
+            <button className="primary" onClick={() => setView({ name: "settings" })}>Choose team</button>
           </div>
         ) : view.name === "overview" ? (
           <Overview data={data} minTogether={s.minTogether} onSelectPlayer={(id) => setView({ name: "player", playerId: id })} />
