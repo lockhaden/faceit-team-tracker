@@ -67,7 +67,7 @@ src-tauri/    Tauri (Rust) desktop shell
 
 ## Updates
 
-The app checks GitHub Releases on launch and offers to install a newer version in one click.
+The app checks GitHub Releases on launch and every 30 minutes while open, and offers to install a newer version in one click.
 Settings are kept across updates.
 
 ## Releasing
