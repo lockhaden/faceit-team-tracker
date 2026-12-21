@@ -37,7 +37,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEI4N0IwMzY5ODgzRTlGRDIKUldUU256NklhUU43dUhmUGg4M2E3NzdIMCtHKzlOcVJSZ3J1WFRoOVVxdHcyUEMyZU01RzFiVWIK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDUzRjc4MzM3MUEwREU4Q0QKUldUTjZBMGFONFAzVXpqdjZIZSswY0liMDFUMCtJUnFMWDVITTZQcTdmSCtMTkZKcTdmTHM0TE8K",
       "endpoints": [
         "https://github.com/lockhaden/faceit-team-tracker/releases/latest/download/latest.json"
       ],
